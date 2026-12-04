@@ -1,3 +1,7 @@
+# No transparent huge pages (Linux) unless WATERLILY_BENCH_THP=1: before JuliaLang/julia#65433, step times depended on them
+Sys.islinux() && get(ENV, "WATERLILY_BENCH_THP", "0") != "1" &&
+    ccall(:prctl, Cint, (Cint, Culong, Culong, Culong, Culong), 41, 1, 0, 0, 0)  # PR_SET_THP_DISABLE
+
 include("cases.jl")
 include("util.jl")
 

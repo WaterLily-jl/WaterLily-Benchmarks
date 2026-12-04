@@ -6,6 +6,10 @@ How `benchmark.sh` measures a step and how `compare.jl` turns the measurements i
 
 One sample is a single `sim_step!` followed by a backend synchronisation. A *run* is `max_steps` consecutive steps (default `25`), and each benchmark does 5 runs. With developed flows (the default), every run is first reset to the same checkpoint, so all runs time the same steps of the flow; with `-dev ""` the runs march on continuously from the startup transient. Before the runs, the case is warmed up from the same state for at least 50 steps and 2 seconds (JIT, device clocks), and `GC.gc()` is called.
 
+## Huge pages
+
+On Linux the benchmark process runs without transparent huge pages. With them, the CPU step time depended on where the allocator placed the fields, by up to 40% between identical runs, until Julia fixed it in [JuliaLang/julia#65433](https://github.com/JuliaLang/julia/pull/65433). Without them this cannot happen on any Julia version, at about 1% of the step time. `WATERLILY_BENCH_THP=1` keeps them.
+
 ## Reference time
 
 For each run, take the mean of its per-step times, i.e. the run time divided by `max_steps`. The reference, shown as `Mean`, is the **minimum of the run means**, which discards runs slowed down from outside, as BenchmarkTools' minimum does: a step slowed down by an interrupt or a GC pause raises the mean of its run, and the minimum drops that run. Every run times the same steps, so the mean counts all the work of those steps, also when steps do different amounts of work. In `jelly-biotsavart`, for example, a pressure solve needs a varying number of Biot-Savart boundary updates, so its step times come in levels.
