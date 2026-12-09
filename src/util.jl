@@ -15,6 +15,18 @@ parsestringlist(x) = filter(!isempty, occursin(',',x) ? split(x,',') : split(x,'
 checkpoint_name(case, p, ft) = "$(case)_$(p)_$(ft).jld2"
 remeasure_case(case) = case in ("cylinder", "cylinder-biotsavart", "jelly-biotsavart")  # moving bodies
 
+# Save a checkpoint that loads on WaterLily before and after WaterLily.jl#426: `load!` reads the time-step history `Δt`
+# before it, and the time `t` and step count `it` from it on. Whichever keys `save!` wrote, the others are added. An old
+# `load!` drops the last entry of `Δt`, so the history made from `t` and `it` is `it` equal steps and then the next one.
+function save_checkpoint!(fname, flow; dir)
+    save!(fname, flow; dir)
+    jldopen(joinpath(dir, fname), "a+") do o
+        haskey(o, "t") || (o["t"] = sum(o["Δt"][1:end-1]); o["it"] = length(o["Δt"]) - 1)
+        T = eltype(flow.p)
+        haskey(o, "Δt") || (o["Δt"] = T[fill(o["t"]/max(o["it"], 1), o["it"]); last(flow.Δt)])
+    end
+end
+
 # Forward-mode AD runs (benchmark.sh -ft <ftype>+ad<N>): `--partials=[N1,N2,...]` gives the partials of each case (one number:
 # of all cases) and the float type of the tags and file names gets the `+ad<N>` suffix, which keeps them apart from the plain
 # runs. `--partials=` is matched exactly, since `iarg` also finds the word inside other values.

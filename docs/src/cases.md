@@ -47,6 +47,8 @@ julia --project=gpu/CUDA develop.jl --backend=CuArray        # on an NVIDIA GPU
 
 Both take `--cases`, `--log2p` and `--ftype` as Julia lists, and `--data_dir` for the checkpoint directory (default `checkpoints/`).
 
+A checkpoint holds the pressure `p`, the velocity `u` and the time of the flow in two forms, so that it loads with `load!` on any WaterLily version: the time-step history `Δt`, which WaterLily reads before [WaterLily.jl#426](https://github.com/WaterLily-jl/WaterLily.jl/pull/426), and the time `t` and step count `it`, which it reads from then on. `develop.jl` writes them with `save_checkpoint!` (`src/util.jl`), which adds the keys that the `save!` of the WaterLily in use did not write.
+
 ## Adding a case
 
 1. Add a function to `src/cases.jl` that returns the `Simulation`, named as the case with `-` replaced by `_` (the case `tgv-periodic` is the function `tgv_periodic`). Use the Reynolds number as `seed(Re, T)`, the differentiated input of [AD runs](@ref "Forward-mode AD").
