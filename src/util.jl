@@ -15,15 +15,21 @@ parsestringlist(x) = filter(!isempty, occursin(',',x) ? split(x,',') : split(x,'
 checkpoint_name(case, p, ft) = "$(case)_$(p)_$(ft).jld2"
 remeasure_case(case) = case in ("cylinder", "cylinder-biotsavart", "jelly-biotsavart")  # moving bodies
 
+# WaterLily.jl#426 moves the time from the `Flow` (the time-step history `flow.Δt`) to the `Simulation` (`sim.clock`),
+# and its JLD2 `save!`/`load!` take the `Simulation`. The benchmarks run main and pull requests alike, so they work with both.
+const clock_in_sim = :clock in fieldnames(WaterLily.Simulation)
+next_Δt(sim) = clock_in_sim ? sim.clock.Δt : last(sim.flow.Δt)
+load_checkpoint!(sim; fname, dir) = clock_in_sim ? load!(sim; fname, dir) : load!(sim.flow; fname, dir)
+
 # Save a checkpoint that loads on WaterLily before and after WaterLily.jl#426: `load!` reads the time-step history `Δt`
 # before it, and the time `t` and step count `it` from it on. Whichever keys `save!` wrote, the others are added. An old
 # `load!` drops the last entry of `Δt`, so the history made from `t` and `it` is `it` equal steps and then the next one.
-function save_checkpoint!(fname, flow; dir)
-    save!(fname, flow; dir)
+function save_checkpoint!(fname, sim; dir)
+    clock_in_sim ? save!(fname, sim; dir) : save!(fname, sim.flow; dir)
     jldopen(joinpath(dir, fname), "a+") do o
         haskey(o, "t") || (o["t"] = sum(o["Δt"][1:end-1]); o["it"] = length(o["Δt"]) - 1)
-        T = eltype(flow.p)
-        haskey(o, "Δt") || (o["Δt"] = T[fill(o["t"]/max(o["it"], 1), o["it"]); last(flow.Δt)])
+        T = eltype(sim.flow.p)
+        haskey(o, "Δt") || (o["Δt"] = T[fill(o["t"]/max(o["it"], 1), o["it"]); next_Δt(sim)])
     end
 end
 
@@ -81,7 +87,7 @@ function warmup!(sim, ft, remeasure, KA_backend; min_steps=50, seconds=2.0)
 end
 
 # Reset a sim to its checkpoint (in-place load!) and remeasure the body; no-op for the transient (empty dir)
-reset_sim!(sim, fname, dir) = !isempty(dir) && (load!(sim.flow; fname, dir); measure!(sim))
+reset_sim!(sim, fname, dir) = !isempty(dir) && (load_checkpoint!(sim; fname, dir); measure!(sim))
 
 # AD runs: a checkpoint holds no derivatives, so after the warm-up ∂u/∂Re must be non-zero. It may have overflowed: with `quick`
 # it grows without bound in sphere and donut (WaterLily.jl#358), and a step costs the same whatever the partials hold.
