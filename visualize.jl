@@ -10,7 +10,7 @@ function visualize_checkpoints(cases, log2p, ftype, backend; ckpt_dir="checkpoin
         ft === Float64 && (println("skipping $(case) (Float64)"); continue)
         for n in ps
             sim = getf(case)(n, backend; T=ft)
-            load!(sim.flow; fname=checkpoint_name(case, n, ft), dir=ckpt_dir); measure!(sim)
+            load_checkpoint!(sim; fname=checkpoint_name(case, n, ft), dir=ckpt_dir); measure!(sim)
             img = joinpath(img_dir, "$(case)_p$(n).png")
             viz!(sim; img=img, hidedecorations=true, verbose=false)
             println("  → $(img)"); flush(stdout)

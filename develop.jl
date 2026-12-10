@@ -14,7 +14,7 @@ function develop_checkpoints(cases, log2p, ftype, backend, bstr; dir="checkpoint
             sim = getf(case)(n, backend; T=ft)
             sim_step!(sim, ft(tdev); remeasure=remeasure_case(case), verbose=false)
             fname = checkpoint_name(case, n, ft)
-            save_checkpoint!(fname, sim.flow; dir)
+            save_checkpoint!(fname, sim; dir)
             println("  → $(joinpath(dir, fname))  (reached tU/L=$(round(sim_time(sim), digits=3)))")
             flush(stdout)
         end
