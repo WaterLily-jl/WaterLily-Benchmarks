@@ -17,15 +17,15 @@ remeasure_case(case) = case in ("cylinder", "cylinder-biotsavart", "jelly-biotsa
 
 # WaterLily.jl#426 moves the time from the `Flow` (the time-step history `flow.Δt`) to the `Simulation` (`sim.clock`),
 # and its JLD2 `save!`/`load!` take the `Simulation`. The benchmarks run main and pull requests alike, so they work with both.
-const clock_in_sim = :clock in fieldnames(WaterLily.Simulation)
-next_Δt(sim) = clock_in_sim ? sim.clock.Δt : last(sim.flow.Δt)
-load_checkpoint!(sim; fname, dir) = clock_in_sim ? load!(sim; fname, dir) : load!(sim.flow; fname, dir)
+clock_in_sim(sim) = hasproperty(sim, :clock) # no WaterLily reference: compare.jl includes this file without loading it
+next_Δt(sim) = clock_in_sim(sim) ? sim.clock.Δt : last(sim.flow.Δt)
+load_checkpoint!(sim; fname, dir) = clock_in_sim(sim) ? load!(sim; fname, dir) : load!(sim.flow; fname, dir)
 
 # Save a checkpoint that loads on WaterLily before and after WaterLily.jl#426: `load!` reads the time-step history `Δt`
 # before it, and the time `t` and step count `it` from it on. Whichever keys `save!` wrote, the others are added. An old
 # `load!` drops the last entry of `Δt`, so the history made from `t` and `it` is `it` equal steps and then the next one.
 function save_checkpoint!(fname, sim; dir)
-    clock_in_sim ? save!(fname, sim; dir) : save!(fname, sim.flow; dir)
+    clock_in_sim(sim) ? save!(fname, sim; dir) : save!(fname, sim.flow; dir)
     jldopen(joinpath(dir, fname), "a+") do o
         haskey(o, "t") || (o["t"] = sum(o["Δt"][1:end-1]); o["it"] = length(o["Δt"]) - 1)
         T = eltype(sim.flow.p)
